@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 游戏</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 微信分享标签 -->
+    <meta property="og:image" content="https://picsum.photos/400/400?random=1">
+    <meta property="og:title" content="2048 游戏">
+    <meta property="og:description" content="经典2048数字拼图游戏，挑战高分高分挑战！">
+    <meta property="og:type" content="website">
+    <meta name="wechat-share-title" content="2048 游戏">
+    <meta name="wechat-share-desc" content="经典2048数字拼图游戏，挑战高分！">
+    <meta name="wechat-share-img" content="https://picsum.photos/400/400?random=1">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#faa31b',
+                        secondary: '#f76c5e',
+                        dark: '#2d3047',
+                        light: '#e0e1dd',
+                        board: '#bbada0',
+                        cell: '#cdc1b4',
+                        empty: '#cdc1b4',
+                        'tile-2': '#eee4da',
+                        'tile-4': '#ede0c8',
+                        'tile-8': '#f2b179',
+                        'tile-16': '#f59563',
+                        'tile-32': '#f67c5f',
+                        'tile-64': '#f65e3b',
+                        'tile-128': '#edcf72',
+                        'tile-256': '#edcc61',
+                        'tile-512': '#edc850',
+                        'tile-1024': '#edc53f',
+                        'tile-2048': '#edc22e',
+                        'tile-super': '#3c3a32'
+                    },
+                    fontFamily: {
+                        game: ['"Clear Sans"', 'Helvetica Neue', 'Arial', 'sans-serif']
+                    },
+                    boxShadow: {
+                        'tile': '0 4px 8px rgba(0, 0, 0, 0.15)',
+                        'button': '0 4px 0 rgba(0, 0, 0, 0.15)',
+                        'button-hover': '0 6px 0 rgba(0, 0, 0, 0.2)'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- 自定义工具类和样式 -->
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .tile-text-2 {
+                color: #776e65;
+            }
+            .tile-text-big {
+                color: #f9f6f2;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+            .transition-tile {
+                transition: all 0.2s ease;
+            }
+            .scale-in {
+                animation: scaleIn 0.2s ease-out;
+            }
+            .merge {
+                animation: merge 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            }
+            .slide-from-up {
+                animation: slideFromUp 0.15s ease-out;
+            }
+            .slide-from-down {
+                animation: slideFromDown 0.15s ease-out;
+            }
+            .slide-from-left {
+                animation: slideFromLeft 0.15s ease-out;
+            }
+            .slide-from-right {
+                animation: slideFromRight 0.15s ease-out;
+            }
+            .control-btn-active {
+                transform: scale(0.95);
+                background-color: rgba(255, 255, 255, 0.2);
+            }
+            .square-container {
+                position: relative;
+                width: 100%;
+            }
+            .square-content {
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+            }
+            .game-cell {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border-radius: 6px;
+                font-weight: bold;
+                box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+                transition: all 0.2s ease;
+            }
+            .sound-toggle {
+                cursor: pointer;
+                transition: transform 0.2s ease;
+            }
+            .sound-toggle:hover {
+                transform: scale(1.1);
+            }
+        }
+        
+        @keyframes scaleIn {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes merge {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes slideFromUp {
+            0% { transform: translateY(-100%); opacity: 0.5; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        
+        @keyframes slideFromDown {
+            0% { transform: translateY(100%); opacity: 0.5; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        
+        @keyframes slideFromLeft {
+            0% { transform: translateX(-100%); opacity: 0.5; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideFromRight {
+            0% { transform: translateX(100%); opacity: 0.5; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* 纯CSS绘制方向箭头 */
+        .arrow {
+            width: 24px;
+            height: 24px;
+            position: relative;
+        }
+        
+        .arrow-up::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-bottom: 12px solid white;
+        }
+        
+        .arrow-down::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 12px solid white;
+        }
+        
+        .arrow-left::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-right: 12px solid white;
+        }
+        
+        .arrow-right::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-left: 12px solid white;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-light to-gray-300 min-h-screen font-game text-dark flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md mx-auto flex flex-col items-center">
+        <!-- 游戏标题、分数和音效控制 -->
+        <div class="w-full flex justify-between items-center mb-6">
+            <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold text-dark text-shadow">2048</h1>
+            <div class="flex gap-3 items-center">
+                <div class="bg-dark rounded-lg px-3 py-2 text-center">
+                    <div class="text-xs text-primary uppercase font-bold">分数</div>
+                    <div id="score" class="text-white text-xl font-bold">0</div>
+                </div>
+                <div class="bg-dark rounded-lg px-3 py-2 text-center">
+                    <div class="text-xs text-primary uppercase font-bold">最高分</div>
+                    <div id="highScore" class="text-white text-xl font-bold">0</div>
+                </div>
+                <div id="soundToggle" class="sound-toggle bg-dark text-white p-2 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path id="soundIcon" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 游戏控制和说明 -->
+        <div class="w-full flex justify-between items-center mb-4">
+            <button id="newGame" class="bg-secondary hover:bg-opacity-90 text-white font-bold py-2 px-4 rounded-lg shadow-button hover:shadow-button-hover transform hover:-translate-y-0.5 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-opacity-50">
+                新游戏
+            </button>
+            <div class="text-sm text-gray-600 hidden sm:block">
+                <span class="mr-3">方向键</span>
+                <span>滑动</span>
+            </div>
+        </div>
+        
+        <!-- 游戏主面板 - 使用正方形容器确保方格永远是正方形 -->
+        <div class="square-container mb-6">
+            <!-- 这个空的div用于创建正方形比例 -->
+            <div class="pt-[100%]"></div>
+            <div id="gameContainer" class="square-content relative bg-board rounded-xl p-3 shadow-lg">
+                <!-- 游戏网格 - 使用固定大小的单元格 -->
+                <div id="gameBoard" class="w-full h-full grid grid-cols-4 gap-3">
+                    <!-- 游戏格子将通过JS动态生成 -->
+                </div>
+                
+                <!-- 游戏结束遮罩 -->
+                <div id="gameOver" class="absolute inset-0 bg-dark bg-opacity-70 rounded-xl flex flex-col items-center justify-center hidden">
+                    <h2 class="text-white text-2xl font-bold mb-4">游戏结束!</h2>
+                    <p id="gameOverMessage" class="text-white text-center mb-6">再试一次?</p>
+                    <button id="restartGame" class="bg-primary hover:bg-opacity-90 text-white font-bold py-2 px-6 rounded-lg shadow-button hover:shadow-button-hover transform hover:-translate-y-0.5 transition-all duration-150">
+                        重新开始
+                    </button>
+                </div>
+                
+                <!-- 胜利遮罩 -->
+                <div id="gameWin" class="absolute inset-0 bg-primary bg-opacity-60 rounded-xl flex flex-col items-center justify-center hidden">
+                    <h2 class="text-white text-2xl font-bold mb-2">恭喜!</h2>
+                    <p class="text-white text-center mb-6">你获得了2048!</p>
+                    <button id="continueGame" class="bg-dark hover:bg-opacity-80 text-white font-bold py-2 px-6 rounded-lg shadow-button hover:shadow-button-hover transform hover:-translate-y-0.5 transition-all duration-150 mr-2">
+                        继续游戏
+                    </button>
+                    <button id="newGameAfterWin" class="bg-white hover:bg-opacity-90 text-dark font-bold py-2 px-6 rounded-lg shadow-button hover:shadow-button-hover transform hover:-translate-y-0.5 transition-all duration-150 mt-2">
+                        新游戏
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 游戏说明 - 移动端显示 -->
+        <div class="w-full text-sm text-gray-600 sm:hidden mb-6">
+            <p class="mb-2">滑动屏幕或使用下方按钮移动方块</p>
+            <p>尝试得到2048方块!</p>
+        </div>
+        
+        <!-- 游戏说明 - 桌面端显示 -->
+        <div class="w-full text-sm text-gray-600 hidden sm:block mb-6">
+            <p class="mb-2">使用方向键移动方块，相同数字碰撞时会合并</p>
+            <p>尝试得到2048方块!</p>
+        </div>
+        
+        <!-- 移动端控制按钮 - 使用纯CSS箭头 -->
+        <div class="grid grid-cols-3 gap-2 w-full max-w-xs mx-auto sm:hidden mb-6">
+            <div class="col-start-2">
+                <button id="up" class="w-full bg-dark text-white p-4 rounded-lg shadow flex items-center justify-center active:control-btn-active transition-all duration-100">
+                    <div class="arrow arrow-up"></div>
+                </button>
+            </div>
+            <div class="col-start-1 row-start-2">
+                <button id="left" class="w-full bg-dark text-white p-4 rounded-lg shadow flex items-center justify-center active:control-btn-active transition-all duration-100">
+                    <div class="arrow arrow-left"></div>
+                </button>
+            </div>
+            <div class="col-start-2 row-start-2">
+                <button id="down" class="w-full bg-dark text-white p-4 rounded-lg shadow flex items-center justify-center active:control-btn-active transition-all duration-100">
+                    <div class="arrow arrow-down"></div>
+                </button>
+            </div>
+            <div class="col-start-3 row-start-2">
+                <button id="right" class="w-full bg-dark text-white p-4 rounded-lg shadow flex items-center justify-center active:control-btn-active transition-all duration-100">
+                    <div class="arrow arrow-right"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 游戏音效元素 - 只保留一个点击音效 -->
+    <audio id="clickSound" preload="auto">
+        <source src="./click.mp3" type="audio/mpeg">
+    </audio>
+    
+    <script>
+        // 游戏核心逻辑
+        document.addEventListener('DOMContentLoaded', () => {
+            // 音效控制 - 简化为只使用clickSound
+            const soundManager = {
+                sound: document.getElementById('clickSound'),
+                enabled: localStorage.getItem('2048-sound') !== 'false', // 默认开启音效
+                
+                // 播放音效
+                play: function() {
+                    if (this.enabled && this.sound) {
+                        // 克隆音频元素以允许重叠播放
+                        const sound = this.sound;
+                        sound.currentTime = 0;
+                        sound.volume = 0.5; // 设置音量
+                        sound.play().catch(e => {
+                            console.log('音频播放失败:', e);
+                        });
+                    }
+                },
+                
+                // 切换音效开关状态
+                toggle: function() {
+                    this.enabled = !this.enabled;
+                    localStorage.setItem('2048-sound', this.enabled);
+                    this.updateIcon();
+                },
+                
+                // 更新音效图标
+                updateIcon: function() {
+                    const soundIcon = document.getElementById('soundIcon');
+                    if (this.enabled) {
+                        // 开启状态的图标
+                        soundIcon.setAttribute('d', 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z');
+                    } else {
+                        // 关闭状态的图标（带斜线）
+                        soundIcon.setAttribute('d', 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z');
+                    }
+                }
+            };
+            
+            // 游戏状态
+            const gameState = {
+                board: Array(4).fill().map(() => Array(4).fill(0)),
+                score: 0,
+                highScore: localStorage.getItem('2048-highScore') ? parseInt(localStorage.getItem('2048-highScore')) : 0,
+                gameOver: false,
+                won: false,
+                canMove: true,
+                // 记录移动和合并的动画信息
+                animations: {
+                    moves: [], // 移动动画 {row, col, fromRow, fromCol}
+                    merges: [] // 合并动画 {row, col}
+                }
+            };
+            
+            // DOM元素
+            const gameBoard = document.getElementById('gameBoard');
+            const scoreDisplay = document.getElementById('score');
+            const highScoreDisplay = document.getElementById('highScore');
+            const gameOverScreen = document.getElementById('gameOver');
+            const gameWinScreen = document.getElementById('gameWin');
+            const newGameButton = document.getElementById('newGame');
+            const restartGameButton = document.getElementById('restartGame');
+            const continueGameButton = document.getElementById('continueGame');
+            const newGameAfterWinButton = document.getElementById('newGameAfterWin');
+            const gameOverMessage = document.getElementById('gameOverMessage');
+            const soundToggle = document.getElementById('soundToggle');
+            
+            // 移动端控制按钮
+            const upButton = document.getElementById('up');
+            const downButton = document.getElementById('down');
+            const leftButton = document.getElementById('left');
+            const rightButton = document.getElementById('right');
+            
+            // 初始化高分显示和音效图标
+            highScoreDisplay.textContent = gameState.highScore;
+            soundManager.updateIcon();
+            
+            // 计算单元格大小并设置样式
+            function setCellDimensions() {
+                // 获取游戏板尺寸
+                const gameBoardRect = gameBoard.getBoundingClientRect();
+                // 计算单个单元格大小 (减去间距后的1/4)
+                const gap = 12; // 对应CSS中的gap-3 (12px)
+                const cellSize = (gameBoardRect.width - gap * 3) / 4;
+                
+                // 设置所有单元格的固定大小
+                document.querySelectorAll('.game-cell').forEach(cell => {
+                    cell.style.width = `${cellSize}px`;
+                    cell.style.height = `${cellSize}px`;
+                });
+            }
+            
+            // 确保游戏区域大小变化时重新设置单元格尺寸
+            function handleResize() {
+                setCellDimensions();
+            }
+            
+            // 监听窗口大小变化
+            window.addEventListener('resize', handleResize);
+            
+            // 初始化游戏
+            function initGame() {
+                // 重置游戏状态
+                gameState.board = Array(4).fill().map(() => Array(4).fill(0));
+                gameState.score = 0;
+                gameState.gameOver = false;
+                gameState.won = false;
+                gameState.canMove = true;
+                resetAnimations();
+                
+                // 更新分数显示
+                scoreDisplay.textContent = gameState.score;
+                
+                // 隐藏游戏结束和胜利屏幕
+                gameOverScreen.classList.add('hidden');
+                gameWinScreen.classList.add('hidden');
+                
+                // 生成两个初始方块
+                addNewTile();
+                addNewTile();
+                
+                // 渲染游戏板
+                renderBoard();
+                // 设置单元格尺寸
+                setCellDimensions();
+                
+                // 播放点击音效
+                soundManager.play();
+            }
+            
+            // 重置动画数据
+            function resetAnimations() {
+                gameState.animations.moves = [];
+                gameState.animations.merges = [];
+            }
+            
+            // 渲染游戏板，支持动画效果，不变化的方块不添加动画
+            function renderBoard() {
+                // 清空游戏板
+                gameBoard.innerHTML = '';
+                
+                // 渲染每个格子
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        const value = gameState.board[row][col];
+                        const tile = document.createElement('div');
+                        
+                        // 基础样式 - 使用固定大小的游戏单元格类
+                        tile.classList.add('game-cell');
+                        
+                        // 检查是否有移动动画
+                        const moveAnim = gameState.animations.moves.find(
+                            anim => anim.row === row && anim.col === col
+                        );
+                        
+                        // 检查是否有合并动画
+                        const isMerge = gameState.animations.merges.some(
+                            anim => anim.row === row && anim.col === col
+                        );
+                        
+                        // 只给有变化的方块添加动画
+                        if (moveAnim) {
+                            if (moveAnim.fromRow < row) {
+                                tile.classList.add('slide-from-up');
+                            } else if (moveAnim.fromRow > row) {
+                                tile.classList.add('slide-from-down');
+                            } else if (moveAnim.fromCol < col) {
+                                tile.classList.add('slide-from-left');
+                            } else if (moveAnim.fromCol > col) {
+                                tile.classList.add('slide-from-right');
+                            }
+                        } else if (isMerge) {
+                            // 合并动画
+                            tile.classList.add('merge');
+                        } else if (value !== 0) {
+                            // 没有动画，保持静态显示，不添加任何动画类
+                            // 这样不变化的方块就不会闪烁或有动画
+                        }
+                        
+                        // 根据数值设置样式
+                        if (value === 0) {
+                            tile.classList.add('bg-empty');
+                        } else {
+                            // 设置方块背景色
+                            tile.classList.add(`bg-tile-${value <= 2048 ? value : 'super'}`);
+                            
+                            // 设置文字颜色和大小
+                            if (value <= 4) {
+                                tile.classList.add('tile-text-2');
+                            } else {
+                                tile.classList.add('tile-text-big');
+                            }
+                            
+                            // 根据数值动态调整文字大小，确保适应单元格
+                            if (value < 100) {
+                                tile.style.fontSize = 'clamp(1.5rem, 5vw, 2rem)';
+                            } else if (value < 1000) {
+                                tile.style.fontSize = 'clamp(1.2rem, 4vw, 1.7rem)';
+                            } else {
+                                tile.style.fontSize = 'clamp(1rem, 3vw, 1.4rem)';
+                            }
+                            
+                            // 设置方块数值
+                            tile.textContent = value;
+                        }
+                        
+                        // 添加到游戏板
+                        gameBoard.appendChild(tile);
+                    }
+                }
+                
+                // 确保单元格尺寸正确
+                setCellDimensions();
+            }
+            
+            // 在随机空位置添加新方块（2或4）
+            function addNewTile() {
+                // 收集所有空位置
+                const emptyTiles = [];
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (gameState.board[row][col] === 0) {
+                            emptyTiles.push({ row, col });
+                        }
+                    }
+                }
+                
+                // 如果没有空位置，返回false
+                if (emptyTiles.length === 0) {
+                    return false;
+                }
+                
+                // 随机选择一个空位置
+                const randomIndex = Math.floor(Math.random() * emptyTiles.length);
+                const { row, col } = emptyTiles[randomIndex];
+                
+                // 90%概率生成2，10%概率生成4
+                gameState.board[row][col] = Math.random() < 0.9 ? 2 : 4;
+                
+                return true;
+            }
+            
+            // 检查游戏是否结束
+            function checkGameOver() {
+                // 检查是否还有空位置
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (gameState.board[row][col] === 0) {
+                            return false;
+                        }
+                    }
+                }
+                
+                // 检查是否还能合并
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 3; col++) {
+                        if (gameState.board[row][col] === gameState.board[row][col + 1]) {
+                            return false;
+                        }
+                    }
+                }
+                
+                for (let col = 0; col < 4; col++) {
+                    for (let row = 0; row < 3; row++) {
+                        if (gameState.board[row][col] === gameState.board[row + 1][col]) {
+                            return false;
+                        }
+                    }
+                }
+                
+                // 游戏结束，播放点击音效
+                soundManager.play();
+                return true;
+            }
+            
+            // 检查是否获胜（是否有2048）
+            function checkWin() {
+                for (let row = 0; row < 4; row++) {
+                    for (let col = 0; col < 4; col++) {
+                        if (gameState.board[row][col] === 2048 && !gameState.won) {
+                            gameState.won = true;
+                            soundManager.play(); // 播放点击音效
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+            
+            // 更新分数
+            function updateScore(points) {
+                gameState.score += points;
+                scoreDisplay.textContent = gameState.score;
+                
+                // 更新最高分
+                if (gameState.score > gameState.highScore) {
+                    gameState.highScore = gameState.score;
+                    highScoreDisplay.textContent = gameState.highScore;
+                    localStorage.setItem('2048-highScore', gameState.highScore);
+                }
+            }
+            
+            // 处理移动逻辑，添加动画支持
+            function move(direction) {
+                if (!gameState.canMove || gameState.gameOver) return false;
+                
+                // 锁定移动，等待动画完成
+                gameState.canMove = false;
+                resetAnimations();
+                
+                let moved = false;
+                let merged = false;
+                let pointsGained = 0;
+                
+                // 创建当前棋盘的深拷贝，用于计算移动来源
+                const originalBoard = JSON.parse(JSON.stringify(gameState.board));
+                
+                switch (direction) {
+                    case 'up':
+                        for (let col = 0; col < 4; col++) {
+                            // 处理每一列向上移动
+                            for (let row = 1; row < 4; row++) {
+                                if (gameState.board[row][col] !== 0) {
+                                    let currentRow = row;
+                                    // 移动到最上方可能的位置
+                                    while (currentRow > 0 && gameState.board[currentRow - 1][col] === 0) {
+                                        gameState.board[currentRow - 1][col] = gameState.board[currentRow][col];
+                                        gameState.board[currentRow][col] = 0;
+                                        currentRow--;
+                                        moved = true;
+                                    }
+                                    
+                                    // 记录移动动画
+                                    if (currentRow !== row) {
+                                        gameState.animations.moves.push({
+                                            row: currentRow,
+                                            col: col,
+                                            fromRow: row,
+                                            fromCol: col
+                                        });
+                                    }
+                                    
+                                    // 检查是否可以合并
+                                    if (currentRow > 0 && gameState.board[currentRow - 1][col] === gameState.board[currentRow][col]) {
+                                        gameState.board[currentRow - 1][col] *= 2;
+                                        pointsGained += gameState.board[currentRow - 1][col];
+                                        gameState.board[currentRow][col] = 0;
+                                        moved = true;
+                                        merged = true;
+                                        
+                                        // 记录合并动画
+                                        gameState.animations.merges.push({
+                                            row: currentRow - 1,
+                                            col: col
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                        
+                    case 'down':
+                        for (let col = 0; col < 4; col++) {
+                            // 处理每一列向下移动
+                            for (let row = 2; row >= 0; row--) {
+                                if (gameState.board[row][col] !== 0) {
+                                    let currentRow = row;
+                                    // 移动到最下方可能的位置
+                                    while (currentRow < 3 && gameState.board[currentRow + 1][col] === 0) {
+                                        gameState.board[currentRow + 1][col] = gameState.board[currentRow][col];
+                                        gameState.board[currentRow][col] = 0;
+                                        currentRow++;
+                                        moved = true;
+                                    }
+                                    
+                                    // 记录移动动画
+                                    if (currentRow !== row) {
+                                        gameState.animations.moves.push({
+                                            row: currentRow,
+                                            col: col,
+                                            fromRow: row,
+                                            fromCol: col
+                                        });
+                                    }
+                                    
+                                    // 检查是否可以合并
+                                    if (currentRow < 3 && gameState.board[currentRow + 1][col] === gameState.board[currentRow][col]) {
+                                        gameState.board[currentRow + 1][col] *= 2;
+                                        pointsGained += gameState.board[currentRow + 1][col];
+                                        gameState.board[currentRow][col] = 0;
+                                        moved = true;
+                                        merged = true;
+                                        
+                                        // 记录合并动画
+                                        gameState.animations.merges.push({
+                                            row: currentRow + 1,
+                                            col: col
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                        
+                    case 'left':
+                        for (let row = 0; row < 4; row++) {
+                            // 处理每一行向左移动
+                            for (let col = 1; col < 4; col++) {
+                                if (gameState.board[row][col] !== 0) {
+                                    let currentCol = col;
+                                    // 移动到最左方可能的位置
+                                    while (currentCol > 0 && gameState.board[row][currentCol - 1] === 0) {
+                                        gameState.board[row][currentCol - 1] = gameState.board[row][currentCol];
+                                        gameState.board[row][currentCol] = 0;
+                                        currentCol--;
+                                        moved = true;
+                                    }
+                                    
+                                    // 记录移动动画
+                                    if (currentCol !== col) {
+                                        gameState.animations.moves.push({
+                                            row: row,
+                                            col: currentCol,
+                                            fromRow: row,
+                                            fromCol: col
+                                        });
+                                    }
+                                    
+                                    // 检查是否可以合并
+                                    if (currentCol > 0 && gameState.board[row][currentCol - 1] === gameState.board[row][currentCol]) {
+                                        gameState.board[row][currentCol - 1] *= 2;
+                                        pointsGained += gameState.board[row][currentCol - 1];
+                                        gameState.board[row][currentCol] = 0;
+                                        moved = true;
+                                        merged = true;
+                                        
+                                        // 记录合并动画
+                                        gameState.animations.merges.push({
+                                            row: row,
+                                            col: currentCol - 1
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                        
+                    case 'right':
+                        for (let row = 0; row < 4; row++) {
+                            // 处理每一行向右移动
+                            for (let col = 2; col >= 0; col--) {
+                                if (gameState.board[row][col] !== 0) {
+                                    let currentCol = col;
+                                    // 移动到最右方可能的位置
+                                    while (currentCol < 3 && gameState.board[row][currentCol + 1] === 0) {
+                                        gameState.board[row][currentCol + 1] = gameState.board[row][currentCol];
+                                        gameState.board[row][currentCol] = 0;
+                                        currentCol++;
+                                        moved = true;
+                                    }
+                                    
+                                    // 记录移动动画
+                                    if (currentCol !== col) {
+                                        gameState.animations.moves.push({
+                                            row: row,
+                                            col: currentCol,
+                                            fromRow: row,
+                                            fromCol: col
+                                        });
+                                    }
+                                    
+                                    // 检查是否可以合并
+                                    if (currentCol < 3 && gameState.board[row][currentCol + 1] === gameState.board[row][currentCol]) {
+                                        gameState.board[row][currentCol + 1] *= 2;
+                                        pointsGained += gameState.board[row][currentCol + 1];
+                                        gameState.board[row][currentCol] = 0;
+                                        moved = true;
+                                        merged = true;
+                                        
+                                        // 记录合并动画
+                                        gameState.animations.merges.push({
+                                            row: row,
+                                            col: currentCol + 1
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                }
+                
+                // 如果有移动，添加新方块并更新分数
+                if (moved) {
+                    // 播放点击音效
+                    soundManager.play();
+                    
+                    // 渲染带有动画的棋盘
+                    renderBoard();
+                    
+                    // 更新分数
+                    updateScore(pointsGained);
+                    
+                    // 等待动画完成后添加新方块 (300ms是动画时长)
+                    setTimeout(() => {
+                        addNewTile();
+                        resetAnimations();
+                        renderBoard();
+                        
+                        // 检查是否获胜
+                        if (checkWin()) {
+                            gameWinScreen.classList.remove('hidden');
+                        } 
+                        // 检查是否游戏结束
+                        else if (checkGameOver()) {
+                            gameState.gameOver = true;
+                            gameOverMessage.textContent = `你的得分: ${gameState.score}`;
+                            gameOverScreen.classList.remove('hidden');
+                        }
+                        
+                        // 解锁移动
+                        gameState.canMove = true;
+                    }, 300);
+                } else {
+                    // 没有移动，直接解锁
+                    gameState.canMove = true;
+                }
+                
+                return moved;
+            }
+            
+            // 处理键盘事件
+            function handleKeyDown(e) {
+                switch (e.key) {
+                    case 'ArrowUp':
+                        e.preventDefault();
+                        move('up');
+                        break;
+                    case 'ArrowDown':
+                        e.preventDefault();
+                        move('down');
+                        break;
+                    case 'ArrowLeft':
+                        e.preventDefault();
+                        move('left');
+                        break;
+                    case 'ArrowRight':
+                        e.preventDefault();
+                        move('right');
+                        break;
+                }
+            }
+            
+            // 处理触摸事件
+            let touchStartX = 0;
+            let touchStartY = 0;
+            
+            function handleTouchStart(e) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }
+            
+            function handleTouchEnd(e) {
+                if (!gameState.canMove || gameState.gameOver) return;
+                
+                const touchEndX = e.changedTouches[0].clientX;
+                const touchEndY = e.changedTouches[0].clientY;
+                
+                const diffX = touchEndX - touchStartX;
+                const diffY = touchEndY - touchStartY;
+                
+                // 确定滑动方向（优先考虑距离更长的方向）
+                if (Math.abs(diffX) > Math.abs(diffY)) {
+                    // 水平滑动
+                    if (Math.abs(diffX) > 20) { // 最小滑动距离
+                        diffX > 0 ? move('right') : move('left');
+                    }
+                } else {
+                    // 垂直滑动
+                    if (Math.abs(diffY) > 20) { // 最小滑动距离
+                        diffY > 0 ? move('down') : move('up');
+                    }
+                }
+            }
+            
+            // 为移动按钮添加按下和释放效果
+            function setupControlButtonEffects(button) {
+                button.addEventListener('mousedown', () => {
+                    button.classList.add('control-btn-active');
+                });
+                button.addEventListener('mouseup', () => {
+                    button.classList.remove('control-btn-active');
+                });
+                button.addEventListener('mouseleave', () => {
+                    button.classList.remove('control-btn-active');
+                });
+                button.addEventListener('touchstart', () => {
+                    button.classList.add('control-btn-active');
+                });
+                button.addEventListener('touchend', () => {
+                    button.classList.remove('control-btn-active');
+                });
+            }
+            
+            // 初始化控制按钮效果
+            setupControlButtonEffects(upButton);
+            setupControlButtonEffects(downButton);
+            setupControlButtonEffects(leftButton);
+            setupControlButtonEffects(rightButton);
+            
+            // 音效开关事件
+            soundToggle.addEventListener('click', () => {
+                soundManager.toggle();
+            });
+            
+            // 事件监听
+            document.addEventListener('keydown', handleKeyDown);
+            gameBoard.addEventListener('touchstart', handleTouchStart);
+            gameBoard.addEventListener('touchend', handleTouchEnd);
+            
+            // 按钮事件
+            newGameButton.addEventListener('click', initGame);
+            restartGameButton.addEventListener('click', initGame);
+            continueGameButton.addEventListener('click', () => {
+                gameWinScreen.classList.add('hidden');
+            });
+            newGameAfterWinButton.addEventListener('click', initGame);
+            
+            // 移动端控制按钮
+            upButton.addEventListener('click', () => move('up'));
+            downButton.addEventListener('click', () => move('down'));
+            leftButton.addEventListener('click', () => move('left'));
+            rightButton.addEventListener('click', () => move('right'));
+            
+            // 初始化游戏
+            initGame();
+        });
+    </script>
+</body>
+</html>
+    
